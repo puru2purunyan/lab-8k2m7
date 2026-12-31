@@ -83,6 +83,31 @@
     border: 1px solid #35426e; background: #26335c; color: #fff;
     font-size: 14px; font-weight: 600; cursor: pointer; touch-action: manipulation;
   }
+  #quick {
+    display: none; position: fixed; z-index: 55;
+    top: calc(env(safe-area-inset-top) + 10px); left: 50%; transform: translateX(-50%);
+    gap: 8px;
+  }
+  @media (orientation: landscape) and (max-height: 500px) {
+    #quick { top: calc(env(safe-area-inset-top) + 54px); }
+  }
+  #quick button {
+    padding: 8px 16px; border-radius: 999px; cursor: pointer;
+    border: 1px solid rgba(255,255,255,.55);
+    background: rgba(20,26,48,.72); color: #fff;
+    font-size: 14px; font-weight: 700; touch-action: manipulation;
+  }
+  #quick button:active { background: rgba(47,123,255,.85); }
+  #toast {
+    display: none; position: fixed; z-index: 56;
+    top: calc(env(safe-area-inset-top) + 56px); left: 50%; transform: translateX(-50%);
+    padding: 8px 16px; border-radius: 999px; white-space: nowrap;
+    background: rgba(20,26,48,.88); color: #dbe4ff;
+    font-size: 13.5px; font-weight: 600; pointer-events: none;
+  }
+  @media (orientation: landscape) and (max-height: 500px) {
+    #toast { top: calc(env(safe-area-inset-top) + 100px); }
+  }
   #drop-hint {
     display: none; position: fixed; inset: 12px; z-index: 50;
     border: 3px dashed #2f7bff; border-radius: 20px;
@@ -101,6 +126,11 @@
 </div>
 
 <div id="stage"><div id="game"></div></div>
+<div id="quick">
+  <button type="button" id="quick-save">セーブ</button>
+  <button type="button" id="quick-load">ロード</button>
+</div>
+<div id="toast" role="status"></div>
 <div id="status" role="status"></div>
 <div id="drop-hint">ここにROMファイルをドロップ</div>
 
@@ -167,6 +197,89 @@
     });
   }
 
+  /* ---- クイックセーブ／ロード（ブラウザの保存領域 IndexedDB） ---- */
+  var quickBox = document.getElementById("quick");
+  var toastBox = document.getElementById("toast");
+  var toastTimer = null;
+  var currentGameKey = null;
+
+  function toast(msg) {
+    toastBox.textContent = msg;
+    toastBox.style.display = "block";
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastBox.style.display = "none"; }, 2200);
+  }
+
+  function openDb() {
+    return new Promise(function (resolve, reject) {
+      var req = indexedDB.open("purunyan-quick-save", 1);
+      req.onupgradeneeded = function () {
+        req.result.createObjectStore("states");
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error); };
+    });
+  }
+  function dbPut(key, value) {
+    return openDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction("states", "readwrite");
+        tx.objectStore("states").put(value, key);
+        tx.oncomplete = function () { db.close(); resolve(); };
+        tx.onerror = function () { db.close(); reject(tx.error); };
+      });
+    });
+  }
+  function dbGet(key) {
+    return openDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var req = db.transaction("states", "readonly").objectStore("states").get(key);
+        req.onsuccess = function () { db.close(); resolve(req.result); };
+        req.onerror = function () { db.close(); reject(req.error); };
+      });
+    });
+  }
+
+  function gameManager() {
+    return window.EJS_emulator && window.EJS_emulator.gameManager;
+  }
+
+  document.getElementById("quick-save").addEventListener("click", function () {
+    var gm = gameManager();
+    if (!gm || !currentGameKey) { toast("まだ起動中だよ"); return; }
+    var state;
+    try {
+      state = gm.getState();
+    } catch (e) {
+      toast("セーブできなかった: " + (e && e.message ? e.message : e));
+      return;
+    }
+    var copy = new Uint8Array(state); // 元のメモリと切り離して保存する
+    dbPut(currentGameKey, { state: copy.buffer, savedAt: Date.now() }).then(function () {
+      toast("クイックセーブしたよ");
+    }).catch(function (e) {
+      toast("保存できなかった: " + (e && e.message ? e.message : e));
+    });
+  });
+
+  document.getElementById("quick-load").addEventListener("click", function () {
+    var gm = gameManager();
+    if (!gm || !currentGameKey) { toast("まだ起動中だよ"); return; }
+    dbGet(currentGameKey).then(function (rec) {
+      if (!rec || !rec.state) { toast("このゲームのセーブはまだないよ"); return; }
+      try {
+        gm.loadState(new Uint8Array(rec.state));
+        var d = new Date(rec.savedAt);
+        toast("ロードしたよ（" + (d.getMonth() + 1) + "/" + d.getDate() + " " +
+          ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2) + "のセーブ）");
+      } catch (e) {
+        toast("ロードできなかった: " + (e && e.message ? e.message : e));
+      }
+    }).catch(function (e) {
+      toast("読み込めなかった: " + (e && e.message ? e.message : e));
+    });
+  });
+
   function showError(msg) {
     errorBox.textContent = msg;
     errorBox.style.display = "block";
@@ -206,6 +319,7 @@
     window.EJS_gameUrl = blobUrl;
     window.EJS_gameName = fileName;
     window.EJS_gameID = gameIdFromName(fileName, fileSize);
+    currentGameKey = "game-" + window.EJS_gameID;
     window.EJS_pathtodata = "https://cdn.emulatorjs.org/stable/data/";
     window.EJS_startOnLoaded = true;
     // タッチ端末では画面ボタン付きのモバイルUIを強制する
@@ -227,6 +341,7 @@
     window.EJS_onGameStart = function () {
       gameStarted = true;
       hideStatus();
+      quickBox.style.display = "flex";
     };
     window.EJS_onExit = function () { location.reload(); };
 
