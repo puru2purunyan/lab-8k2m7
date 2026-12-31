@@ -17,43 +17,24 @@
   body { height: 100dvh; overflow: hidden; }
 
   #picker {
-    height: 100%; overflow-y: auto; touch-action: pan-y;
-    display: flex; align-items: center; justify-content: center;
+    height: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
     padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
   }
-  .card {
-    width: 100%; max-width: 480px;
-    background: #151b31; border: 1px solid #2a3357; border-radius: 20px;
-    padding: 24px 20px 18px;
-    box-shadow: 0 18px 50px rgba(0,0,0,.45);
-  }
-  h1 { font-size: 22px; margin: 0 0 6px; letter-spacing: .02em; }
-  .sub { margin: 0 0 18px; color: #a9b4d8; font-size: 14px; line-height: 1.6; }
   .big-btn {
-    display: block; width: 100%; border: 0; cursor: pointer;
-    padding: 16px; border-radius: 14px;
-    font-size: 17px; font-weight: 700; color: #fff;
+    display: block; width: min(320px, 80vw); border: 0; cursor: pointer;
+    padding: 20px; border-radius: 16px;
+    font-size: 22px; font-weight: 700; letter-spacing: .3em; text-indent: .3em; color: #fff;
     background: linear-gradient(135deg, #2f7bff, #7b4dff);
     touch-action: manipulation;
   }
   .big-btn:active { filter: brightness(1.15); }
-  .test-btn {
-    display: block; width: 100%; margin-top: 10px; cursor: pointer;
-    padding: 13px; border-radius: 14px;
-    font-size: 15px; font-weight: 600; color: #cfe0ff;
-    background: #1d2747; border: 1px solid #35426e;
-    touch-action: manipulation;
-  }
-  .test-btn:active { background: #26335c; }
-  .notes { margin: 18px 0 0; padding-left: 1.2em; color: #a9b4d8; font-size: 13px; line-height: 1.75; }
-  .notes b { color: #dbe4ff; }
   #error {
-    display: none; margin-top: 14px; padding: 12px 14px; border-radius: 12px;
+    display: none; margin-top: 18px; max-width: 480px;
+    padding: 12px 14px; border-radius: 12px;
     background: #3a1626; border: 1px solid #7a2b4a; color: #ffd7e4;
     font-size: 13.5px; line-height: 1.6; word-break: break-word;
   }
-  .foot { margin-top: 16px; color: #6d79a3; font-size: 11.5px; line-height: 1.6; }
-  .foot a { color: #8fb2ff; }
 
   #stage { display: none; position: fixed; inset: 0; background: #000; touch-action: none; }
   #game { width: 100%; height: 100%; }
@@ -83,28 +64,9 @@
 <body>
 
 <div id="picker">
-  <div class="card">
-    <h1>SNESエミュレータ試作</h1>
-    <p class="sub">スーパーファミコンのROMファイルを、この端末の中だけで読み込んで遊ぶ試作だよ。ファイルがどこかへ送信されることはないよ。</p>
-
-    <button class="big-btn" id="pick-btn" type="button">ROMファイルを選ぶ</button>
-    <input type="file" id="file-input" accept=".sfc,.smc,.zip,.7z" hidden>
-    <button class="test-btn" id="test-btn" type="button">まず動作テスト画面で起動してみる</button>
-
-    <div id="error" role="alert"></div>
-
-    <ul class="notes">
-      <li>対応ファイルは <b>.sfc / .smc</b>（.zipも試せるよ）。PCならファイルをこの画面へドラッグ＆ドロップでもOK。</li>
-      <li>スマホは<b>横画面</b>がおすすめ。画面のボタンで十字キーとA・B・X・Y・L・Rが押せるよ。</li>
-      <li>音が出ないときは、マナーモードを切って画面を一度タップしてみてね。</li>
-      <li>メニューは英語表記だよ。<b>Save State</b>＝どこでもセーブ、<b>Load State</b>＝どこでもロード、<b>Fullscreen</b>＝全画面。</li>
-      <li>セーブデータはこのブラウザの中に保存されるよ。ブラウザのデータを消すと一緒に消えるので、大事なセーブはメニューから書き出してね。</li>
-    </ul>
-
-    <p class="foot">
-      心臓部は <a href="https://emulatorjs.org/" target="_blank" rel="noopener">EmulatorJS</a>（GPL-3.0）とSnes9xコアを使用。ゲームのROMは含まれていないよ。
-    </p>
-  </div>
+  <button class="big-btn" id="pick-btn" type="button">読込</button>
+  <input type="file" id="file-input" accept=".sfc,.smc,.zip,.7z" hidden>
+  <div id="error" role="alert"></div>
 </div>
 
 <div id="stage"><div id="game"></div></div>
@@ -329,8 +291,6 @@
     var blob = buildTestRom();
     startEmulator(URL.createObjectURL(blob), "purunyan-test.sfc", blob.size);
   }
-  document.getElementById("test-btn").addEventListener("click", startTest);
-
   // 動作確認用: ?test=1 でテスト画面を自動起動
   if (/[?&]test=1/.test(location.search)) startTest();
 })();
