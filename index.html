@@ -42,6 +42,10 @@
 
   #stage { display: none; position: fixed; inset: 0; background: #000; touch-action: none; }
   #game { width: 100%; height: 100%; }
+  /* 縦向き: カメラ（ノッチ）にゲーム画面が隠れないよう少し下げる */
+  @media (orientation: portrait) {
+    #stage { padding-top: calc(env(safe-area-inset-top) + 18px); }
+  }
 
   /* iPhone横画面: カメラ（ノッチ）とブラウザのバーにボタンが隠れないよう内側へ寄せる */
   .ejs_virtualGamepad_left {
