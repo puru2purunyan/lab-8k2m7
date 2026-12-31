@@ -125,6 +125,9 @@
   @media (orientation: landscape) and (max-height: 500px) {
     #toast { top: calc(env(safe-area-inset-top) + 100px); }
   }
+  /* メニューバーはハンバーガーメニューを押したときだけ表示する */
+  .ejs_menu_bar { display: none !important; }
+  body.menu-open .ejs_menu_bar { display: flex !important; }
   .ejs_virtualGamepad_button.ff-on {
     background-color: rgba(47,123,255,.85) !important;
     border-color: #fff !important;
@@ -321,24 +324,33 @@
   }, true);
 
   // メニューバーはハンバーガーメニューを押したときだけ表示する。
-  // それ以外の操作で勝手に開いたら、すぐ閉じる。
-  var menuAllowUntil = 0;
-  ["touchstart", "mousedown", "click"].forEach(function (ev) {
+  // CSSで通常は非表示にし、押したときだけ body に印を付けて出す。
+  var menuCloseTimer = null;
+  function openMenuBar() {
+    document.body.classList.add("menu-open");
+    var bar = document.querySelector(".ejs_menu_bar");
+    if (bar) bar.classList.remove("ejs_menu_bar_hidden");
+    clearTimeout(menuCloseTimer);
+    menuCloseTimer = setTimeout(function () {
+      document.body.classList.remove("menu-open");
+    }, 8000);
+  }
+  ["touchstart", "mousedown"].forEach(function (ev) {
     document.addEventListener(ev, function (e) {
-      if (e.target && e.target.closest &&
-          e.target.closest(".ejs_virtualGamepad_open, .ejs_menu_bar, " +
-            ".ejs_popup_container, .ejs_setting_menu, .ejs_context_menu")) {
-        menuAllowUntil = Date.now() + 6000;
+      if (!e.target || !e.target.closest) return;
+      if (e.target.closest(".ejs_virtualGamepad_open")) {
+        if (document.body.classList.contains("menu-open")) {
+          document.body.classList.remove("menu-open");
+          clearTimeout(menuCloseTimer);
+        } else {
+          openMenuBar();
+        }
+      } else if (e.target.closest(".ejs_menu_bar, .ejs_popup_container, " +
+          ".ejs_setting_menu, .ejs_context_menu")) {
+        openMenuBar(); // メニュー操作中は閉じる時間を延ばす
       }
     }, true);
   });
-  setInterval(function () {
-    if (!gameStarted || Date.now() < menuAllowUntil) return;
-    var bar = document.querySelector(".ejs_menu_bar");
-    if (bar && !bar.classList.contains("ejs_menu_bar_hidden")) {
-      bar.classList.add("ejs_menu_bar_hidden");
-    }
-  }, 150);
 
   // 倍速（Fast）は押しっぱなしではなく、押すたびにオン／オフ切り替え
   var ffOn = false;
