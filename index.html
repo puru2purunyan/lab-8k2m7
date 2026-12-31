@@ -294,6 +294,13 @@
     });
   });
 
+  window.addEventListener("gamepadconnected", function (e) {
+    toast("コントローラー接続: " + e.gamepad.id.slice(0, 40));
+  });
+  window.addEventListener("gamepaddisconnected", function () {
+    toast("コントローラーが切れたよ");
+  });
+
   document.getElementById("reload-btn").addEventListener("click", function () {
     if (confirm("別のROMを読み込む？\nセーブしていない今の状態は消えるよ。")) {
       var keep = /[?&]legacy=1/.test(location.search) ? "?legacy=1" : "";
