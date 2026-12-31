@@ -309,13 +309,15 @@
     toast("コントローラーが切れたよ");
   });
 
-  // 画面ボタンを押したときのクリックでメニューバーが出ないようにする
+  // ゲーム画面やボタンの周りをタップしたときのクリックで
+  // メニューバーが出ないようにする（ハンバーガーとメニュー自体は除く）
   document.addEventListener("click", function (e) {
-    if (e.target && e.target.closest &&
-        e.target.closest(".ejs_virtualGamepad_button")) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
+    if (!gameStarted || !e.target || !e.target.closest) return;
+    if (!e.target.closest("#stage")) return;
+    if (e.target.closest(".ejs_menu_bar, .ejs_virtualGamepad_open, " +
+        ".ejs_popup_container, .ejs_setting_menu, .ejs_context_menu")) return;
+    e.preventDefault();
+    e.stopPropagation();
   }, true);
 
   // 倍速（Fast）は押しっぱなしではなく、押すたびにオン／オフ切り替え
