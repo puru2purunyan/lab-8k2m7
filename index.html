@@ -101,6 +101,16 @@
     font-size: 14px; font-weight: 700; touch-action: manipulation;
   }
   #quick button:active { background: rgba(47,123,255,.85); }
+  #reload-btn {
+    display: none; position: fixed; z-index: 55;
+    left: calc(env(safe-area-inset-left) + 16px);
+    bottom: calc(env(safe-area-inset-bottom) + 8px);
+    padding: 8px 16px; border-radius: 999px; cursor: pointer;
+    border: 1px solid rgba(255,255,255,.55);
+    background: rgba(20,26,48,.72); color: #fff;
+    font-size: 14px; font-weight: 700; touch-action: manipulation;
+  }
+  #reload-btn:active { background: rgba(47,123,255,.85); }
   #toast {
     display: none; position: fixed; z-index: 56;
     top: calc(env(safe-area-inset-top) + 56px); left: 50%; transform: translateX(-50%);
@@ -133,6 +143,7 @@
   <button type="button" id="quick-save">セーブ</button>
   <button type="button" id="quick-load">ロード</button>
 </div>
+<button type="button" id="reload-btn">読込</button>
 <div id="toast" role="status"></div>
 <div id="status" role="status"></div>
 <div id="drop-hint">ここにROMファイルをドロップ</div>
@@ -283,6 +294,13 @@
     });
   });
 
+  document.getElementById("reload-btn").addEventListener("click", function () {
+    if (confirm("別のROMを読み込む？\nセーブしていない今の状態は消えるよ。")) {
+      var keep = /[?&]legacy=1/.test(location.search) ? "?legacy=1" : "";
+      location.href = location.pathname + keep;
+    }
+  });
+
   function showError(msg) {
     errorBox.textContent = msg;
     errorBox.style.display = "block";
@@ -345,6 +363,7 @@
       gameStarted = true;
       hideStatus();
       quickBox.style.display = "flex";
+      document.getElementById("reload-btn").style.display = "block";
     };
     window.EJS_onExit = function () { location.reload(); };
 
