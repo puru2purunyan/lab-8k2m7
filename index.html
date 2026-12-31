@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>SNESエミュレータ試作</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: #0b1020; color: #eef2ff;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    overscroll-behavior: none;
+  }
+  body { height: 100dvh; overflow: hidden; }
+
+  #picker {
+    height: 100%; overflow-y: auto; touch-action: pan-y;
+    display: flex; align-items: center; justify-content: center;
+    padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+  }
+  .card {
+    width: 100%; max-width: 480px;
+    background: #151b31; border: 1px solid #2a3357; border-radius: 20px;
+    padding: 24px 20px 18px;
+    box-shadow: 0 18px 50px rgba(0,0,0,.45);
+  }
+  h1 { font-size: 22px; margin: 0 0 6px; letter-spacing: .02em; }
+  .sub { margin: 0 0 18px; color: #a9b4d8; font-size: 14px; line-height: 1.6; }
+  .big-btn {
+    display: block; width: 100%; border: 0; cursor: pointer;
+    padding: 16px; border-radius: 14px;
+    font-size: 17px; font-weight: 700; color: #fff;
+    background: linear-gradient(135deg, #2f7bff, #7b4dff);
+    touch-action: manipulation;
+  }
+  .big-btn:active { filter: brightness(1.15); }
+  .test-btn {
+    display: block; width: 100%; margin-top: 10px; cursor: pointer;
+    padding: 13px; border-radius: 14px;
+    font-size: 15px; font-weight: 600; color: #cfe0ff;
+    background: #1d2747; border: 1px solid #35426e;
+    touch-action: manipulation;
+  }
+  .test-btn:active { background: #26335c; }
+  .notes { margin: 18px 0 0; padding-left: 1.2em; color: #a9b4d8; font-size: 13px; line-height: 1.75; }
+  .notes b { color: #dbe4ff; }
+  #error {
+    display: none; margin-top: 14px; padding: 12px 14px; border-radius: 12px;
+    background: #3a1626; border: 1px solid #7a2b4a; color: #ffd7e4;
+    font-size: 13.5px; line-height: 1.6; word-break: break-word;
+  }
+  .foot { margin-top: 16px; color: #6d79a3; font-size: 11.5px; line-height: 1.6; }
+  .foot a { color: #8fb2ff; }
+
+  #stage { display: none; position: fixed; inset: 0; background: #000; touch-action: none; }
+  #game { width: 100%; height: 100%; }
+  #drop-hint {
+    display: none; position: fixed; inset: 12px; z-index: 50;
+    border: 3px dashed #2f7bff; border-radius: 20px;
+    background: rgba(11,16,32,.85); color: #fff;
+    font-size: 20px; font-weight: 700;
+    align-items: center; justify-content: center; pointer-events: none;
+  }
+</style>
+</head>
+<body>
+
+<div id="picker">
+  <div class="card">
+    <h1>SNESエミュレータ試作</h1>
+    <p class="sub">スーパーファミコンのROMファイルを、この端末の中だけで読み込んで遊ぶ試作だよ。ファイルがどこかへ送信されることはないよ。</p>
+
+    <button class="big-btn" id="pick-btn" type="button">ROMファイルを選ぶ</button>
+    <input type="file" id="file-input" accept=".sfc,.smc,.zip,.7z" hidden>
+    <button class="test-btn" id="test-btn" type="button">まず動作テスト画面で起動してみる</button>
+
+    <div id="error" role="alert"></div>
+
+    <ul class="notes">
+      <li>対応ファイルは <b>.sfc / .smc</b>（.zipも試せるよ）。PCならファイルをこの画面へドラッグ＆ドロップでもOK。</li>
+      <li>スマホは<b>横画面</b>がおすすめ。画面のボタンで十字キーとA・B・X・Y・L・Rが押せるよ。</li>
+      <li>音が出ないときは、マナーモードを切って画面を一度タップしてみてね。</li>
+      <li>メニューは英語表記だよ。<b>Save State</b>＝どこでもセーブ、<b>Load State</b>＝どこでもロード、<b>Fullscreen</b>＝全画面。</li>
+      <li>セーブデータはこのブラウザの中に保存されるよ。ブラウザのデータを消すと一緒に消えるので、大事なセーブはメニューから書き出してね。</li>
+    </ul>
+
+    <p class="foot">
+      心臓部は <a href="https://emulatorjs.org/" target="_blank" rel="noopener">EmulatorJS</a>（GPL-3.0）とSnes9xコアを使用。ゲームのROMは含まれていないよ。
+    </p>
+  </div>
+</div>
+
+<div id="stage"><div id="game"></div></div>
+<div id="drop-hint">ここにROMファイルをドロップ</div>
+
+<script>
+(function () {
+  "use strict";
+  var picker = document.getElementById("picker");
+  var stage = document.getElementById("stage");
+  var fileInput = document.getElementById("file-input");
+  var errorBox = document.getElementById("error");
+  var started = false;
+  var wakeLock = null;
+
+  function showError(msg) {
+    errorBox.textContent = msg;
+    errorBox.style.display = "block";
+  }
+
+  function gameIdFromName(name, size) {
+    var h = 2166136261;
+    var s = name + ":" + size;
+    for (var i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0) % 2000000000 + 1;
+  }
+
+  function keepAwake() {
+    if (!("wakeLock" in navigator)) return;
+    navigator.wakeLock.request("screen").then(function (lock) {
+      wakeLock = lock;
+    }).catch(function () { /* 対応していない端末では無視 */ });
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (started && document.visibilityState === "visible" && !wakeLock) keepAwake();
+  });
+
+  function startEmulator(blobUrl, fileName, fileSize) {
+    if (started) return;
+    started = true;
+    picker.style.display = "none";
+    stage.style.display = "block";
+    keepAwake();
+
+    window.EJS_player = "#game";
+    window.EJS_core = "snes";           // 既定でSnes9xコアが使われる
+    window.EJS_gameUrl = blobUrl;
+    window.EJS_gameName = fileName;
+    window.EJS_gameID = gameIdFromName(fileName, fileSize);
+    window.EJS_pathtodata = "https://cdn.emulatorjs.org/stable/data/";
+    window.EJS_startOnLoaded = true;
+    // タッチ端末では画面ボタン付きのモバイルUIを強制する
+    if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) {
+      window.EJS_browserMode = "mobile";
+    }
+    window.EJS_volume = 0.7;
+    window.EJS_color = "#2f7bff";
+    window.EJS_backgroundColor = "#0b1020";
+    window.EJS_Buttons = {
+      cheat: false,
+      cacheManager: false,
+      screenRecord: false
+    };
+    window.EJS_onExit = function () { location.reload(); };
+
+    var script = document.createElement("script");
+    script.src = "https://cdn.emulatorjs.org/stable/data/loader.js";
+    script.onerror = function () {
+      stage.style.display = "none";
+      picker.style.display = "flex";
+      started = false;
+      showError("エミュレータ本体を読み込めなかったよ。ネット接続を確認して、もう一度試してみてね。");
+    };
+    document.body.appendChild(script);
+  }
+
+  function startFromFile(file) {
+    if (!file) return;
+    var ok = /\.(sfc|smc|zip|7z)$/i.test(file.name);
+    if (!ok) {
+      showError("「" + file.name + "」は対応していない形式みたい。.sfc か .smc のファイルを選んでね。");
+      return;
+    }
+    if (file.size > 64 * 1024 * 1024) {
+      showError("ファイルが大きすぎるみたい（" + Math.round(file.size / 1048576) + "MB）。SNESのROMファイルか確認してね。");
+      return;
+    }
+    errorBox.style.display = "none";
+    startEmulator(URL.createObjectURL(file), file.name, file.size);
+  }
+
+  document.getElementById("pick-btn").addEventListener("click", function () {
+    fileInput.click();
+  });
+  fileInput.addEventListener("change", function () {
+    startFromFile(fileInput.files && fileInput.files[0]);
+    fileInput.value = "";
+  });
+
+  // PC向けドラッグ＆ドロップ
+  var dropHint = document.getElementById("drop-hint");
+  ["dragenter", "dragover"].forEach(function (ev) {
+    document.addEventListener(ev, function (e) {
+      e.preventDefault();
+      if (!started) dropHint.style.display = "flex";
+    });
+  });
+  ["dragleave", "drop"].forEach(function (ev) {
+    document.addEventListener(ev, function (e) {
+      e.preventDefault();
+      dropHint.style.display = "none";
+    });
+  });
+  document.addEventListener("drop", function (e) {
+    if (started) return;
+    var file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    startFromFile(file);
+  });
+
+  // 画面スクロールでゲームが引っ張られないようにする
+  document.addEventListener("touchmove", function (e) {
+    if (started) e.preventDefault();
+  }, { passive: false });
+
+  /* ---- 動作テスト用の小さな自作プログラム ----
+     赤い画面を表示し、ボタンで背景色が変わる:
+     A=白 B=黒 上=緑 下=青 左=黄 右=紫 */
+  function buildTestRom() {
+    var code = [0x78,0x18,0xfb,0xc2,0x30,0xa9,0xff,0x01,0x1b,0xe2,0x20,0xa9,0x8f,0x8d,0x00,0x21,0xa9,0x00,0x8d,0x2c,0x21,0x8d,0x00,0x42,0xa9,0x01,0x8d,0x00,0x42,0xa9,0x0f,0x8d,0x00,0x21,0xad,0x12,0x42,0x29,0x01,0xd0,0xf9,0xad,0x19,0x42,0x85,0x00,0xad,0x18,0x42,0x85,0x01,0xa5,0x01,0x29,0x80,0xd0,0x2c,0xa5,0x00,0x29,0x80,0xd0,0x31,0xa5,0x00,0x29,0x08,0xd0,0x36,0xa5,0x00,0x29,0x04,0xd0,0x3b,0xa5,0x00,0x29,0x02,0xd0,0x40,0xa5,0x00,0x29,0x01,0xd0,0x45,0x4c,0x5a,0x80,0xa9,0x1f,0x85,0x02,0xa9,0x00,0x85,0x03,0x4c,0xa7,0x80,0xa9,0xff,0x85,0x02,0xa9,0x7f,0x85,0x03,0x4c,0xa7,0x80,0xa9,0x00,0x85,0x02,0xa9,0x00,0x85,0x03,0x4c,0xa7,0x80,0xa9,0xe0,0x85,0x02,0xa9,0x03,0x85,0x03,0x4c,0xa7,0x80,0xa9,0x00,0x85,0x02,0xa9,0x7c,0x85,0x03,0x4c,0xa7,0x80,0xa9,0xff,0x85,0x02,0xa9,0x03,0x85,0x03,0x4c,0xa7,0x80,0xa9,0x1f,0x85,0x02,0xa9,0x7c,0x85,0x03,0x4c,0xa7,0x80,0xa9,0x00,0x8d,0x21,0x21,0xa5,0x02,0x8d,0x22,0x21,0xa5,0x03,0x8d,0x22,0x21,0x4c,0x22,0x80,0x40];
+    var rom = new Uint8Array(32768);
+    rom.set(code, 0);
+    var title = "PURUNYAN TEST       ";
+    for (var i = 0; i < 21; i++) rom[0x7fc0 + i] = title.charCodeAt(i);
+    rom[0x7fd5] = 0x20; // LoROM
+    rom[0x7fd6] = 0x00; // ROMのみ
+    rom[0x7fd7] = 0x05; // 32KB
+    rom[0x7fd8] = 0x00; // SRAMなし
+    rom[0x7fd9] = 0x00; // 日本（NTSC）
+    var rti = 0x80b9;
+    [0x7fe4,0x7fe6,0x7fe8,0x7fea,0x7fee,0x7ff4,0x7ff6,0x7ff8,0x7ffa,0x7ffe].forEach(function (off) {
+      rom[off] = rti & 0xff; rom[off + 1] = rti >> 8;
+    });
+    rom[0x7ffc] = 0x00; rom[0x7ffd] = 0x80; // RESET = $8000
+    var sum = 0;
+    for (var j = 0; j < rom.length; j++) sum += rom[j];
+    var checksum = (sum + 510) & 0xffff;
+    var complement = checksum ^ 0xffff;
+    rom[0x7fdc] = complement & 0xff; rom[0x7fdd] = complement >> 8;
+    rom[0x7fde] = checksum & 0xff;   rom[0x7fdf] = checksum >> 8;
+    return new Blob([rom], { type: "application/octet-stream" });
+  }
+
+  function startTest() {
+    var blob = buildTestRom();
+    startEmulator(URL.createObjectURL(blob), "purunyan-test.sfc", blob.size);
+  }
+  document.getElementById("test-btn").addEventListener("click", startTest);
+
+  // 動作確認用: ?test=1 でテスト画面を自動起動
+  if (/[?&]test=1/.test(location.search)) startTest();
+})();
+</script>
+</body>
+</html>
