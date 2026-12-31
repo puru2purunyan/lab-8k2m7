@@ -125,6 +125,10 @@
   @media (orientation: landscape) and (max-height: 500px) {
     #toast { top: calc(env(safe-area-inset-top) + 100px); }
   }
+  .ejs_virtualGamepad_button.ff-on {
+    background-color: rgba(47,123,255,.85) !important;
+    border-color: #fff !important;
+  }
   #drop-hint {
     display: none; position: fixed; inset: 12px; z-index: 50;
     border: 3px dashed #2f7bff; border-radius: 20px;
@@ -305,6 +309,44 @@
     toast("コントローラーが切れたよ");
   });
 
+  // 画面ボタンを押したときのクリックでメニューバーが出ないようにする
+  document.addEventListener("click", function (e) {
+    if (e.target && e.target.closest &&
+        e.target.closest(".ejs_virtualGamepad_button")) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
+
+  // 倍速（Fast）は押しっぱなしではなく、押すたびにオン／オフ切り替え
+  var ffOn = false;
+  function setupFastToggle() {
+    var btns = document.querySelectorAll(".ejs_virtualGamepad_button");
+    var fastBtn = null;
+    btns.forEach(function (b) {
+      if (b.textContent.trim() === "Fast") fastBtn = b;
+    });
+    if (!fastBtn || fastBtn.dataset.ffToggle) return;
+    fastBtn.dataset.ffToggle = "1";
+    function toggle(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      var gm = gameManager();
+      if (!gm) return;
+      ffOn = !ffOn;
+      try { gm.toggleFastForward(ffOn ? 1 : 0); } catch (err) { /* 無視 */ }
+      if (window.EJS_emulator) window.EJS_emulator.isFastForward = ffOn;
+      fastBtn.classList.toggle("ff-on", ffOn);
+      toast(ffOn ? "倍速オン" : "倍速オフ");
+    }
+    function swallow(e) { e.preventDefault(); e.stopPropagation(); }
+    fastBtn.addEventListener("touchstart", toggle, { capture: true, passive: false });
+    fastBtn.addEventListener("mousedown", toggle, true);
+    ["touchend", "touchcancel", "mouseup"].forEach(function (ev) {
+      fastBtn.addEventListener(ev, swallow, { capture: true, passive: false });
+    });
+  }
+
   document.getElementById("reload-btn").addEventListener("click", function () {
     if (confirm("別のROMを読み込む？\nセーブしていない今の状態は消えるよ。")) {
       var keep = /[?&]legacy=1/.test(location.search) ? "?legacy=1" : "";
@@ -375,6 +417,8 @@
       hideStatus();
       quickBox.style.display = "flex";
       document.getElementById("reload-btn").style.display = "block";
+      setupFastToggle();
+      setTimeout(setupFastToggle, 1000);
       setTimeout(function () {
         if (window.EJS_emulator && window.EJS_emulator.paused &&
             typeof window.EJS_emulator.play === "function") {
