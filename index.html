@@ -320,6 +320,26 @@
     e.stopPropagation();
   }, true);
 
+  // メニューバーはハンバーガーメニューを押したときだけ表示する。
+  // それ以外の操作で勝手に開いたら、すぐ閉じる。
+  var menuAllowUntil = 0;
+  ["touchstart", "mousedown", "click"].forEach(function (ev) {
+    document.addEventListener(ev, function (e) {
+      if (e.target && e.target.closest &&
+          e.target.closest(".ejs_virtualGamepad_open, .ejs_menu_bar, " +
+            ".ejs_popup_container, .ejs_setting_menu, .ejs_context_menu")) {
+        menuAllowUntil = Date.now() + 6000;
+      }
+    }, true);
+  });
+  setInterval(function () {
+    if (!gameStarted || Date.now() < menuAllowUntil) return;
+    var bar = document.querySelector(".ejs_menu_bar");
+    if (bar && !bar.classList.contains("ejs_menu_bar_hidden")) {
+      bar.classList.add("ejs_menu_bar_hidden");
+    }
+  }, 150);
+
   // 倍速（Fast）は押しっぱなしではなく、押すたびにオン／オフ切り替え
   var ffOn = false;
   function setupFastToggle() {
