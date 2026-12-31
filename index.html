@@ -62,11 +62,12 @@
     .ejs_virtualGamepad_button.b_r {
       top: 4px !important;
       transform: translateY(-56px);
-      right: calc(env(safe-area-inset-right) + 22px) !important;
+      right: calc(env(safe-area-inset-right) + 58px) !important;
     }
     .ejs_virtualGamepad_open {
-      top: calc(env(safe-area-inset-top) + 92px) !important;
-      right: calc(env(safe-area-inset-right) + 10px) !important;
+      top: auto !important;
+      bottom: 254px !important;
+      right: calc(env(safe-area-inset-right) + 14px) !important;
     }
   }
   #status {
@@ -85,11 +86,9 @@
   }
   #quick {
     display: none; position: fixed; z-index: 55;
-    top: calc(env(safe-area-inset-top) + 10px); left: 50%; transform: translateX(-50%);
+    right: calc(env(safe-area-inset-right) + 16px);
+    bottom: calc(env(safe-area-inset-bottom) + 8px);
     gap: 8px;
-  }
-  @media (orientation: landscape) and (max-height: 500px) {
-    #quick { top: calc(env(safe-area-inset-top) + 54px); }
   }
   #quick button {
     padding: 8px 16px; border-radius: 999px; cursor: pointer;
