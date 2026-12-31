@@ -38,6 +38,37 @@
 
   #stage { display: none; position: fixed; inset: 0; background: #000; touch-action: none; }
   #game { width: 100%; height: 100%; }
+
+  /* iPhone横画面: カメラ（ノッチ）とブラウザのバーにボタンが隠れないよう内側へ寄せる */
+  .ejs_virtualGamepad_left {
+    left: calc(env(safe-area-inset-left) + 22px) !important;
+  }
+  .ejs_virtualGamepad_right {
+    right: calc(env(safe-area-inset-right) + 22px) !important;
+  }
+  .ejs_virtualGamepad_bottom {
+    bottom: calc(env(safe-area-inset-bottom) + 10px) !important;
+  }
+  @media (orientation: landscape) and (max-height: 500px) {
+    .ejs_virtualGamepad_top {
+      bottom: auto !important;
+      top: calc(env(safe-area-inset-top) + 52px) !important;
+    }
+    .ejs_virtualGamepad_button.b_l {
+      top: 4px !important;
+      transform: translateY(-56px);
+      left: calc(env(safe-area-inset-left) + 22px) !important;
+    }
+    .ejs_virtualGamepad_button.b_r {
+      top: 4px !important;
+      transform: translateY(-56px);
+      right: calc(env(safe-area-inset-right) + 22px) !important;
+    }
+    .ejs_virtualGamepad_open {
+      top: calc(env(safe-area-inset-top) + 92px) !important;
+      right: calc(env(safe-area-inset-right) + 10px) !important;
+    }
+  }
   #status {
     display: none; position: fixed; z-index: 60;
     top: calc(10px + env(safe-area-inset-top)); left: 10px; right: 10px;
