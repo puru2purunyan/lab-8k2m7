@@ -371,6 +371,12 @@
       hideStatus();
       quickBox.style.display = "flex";
       document.getElementById("reload-btn").style.display = "block";
+      setTimeout(function () {
+        if (window.EJS_emulator && window.EJS_emulator.paused &&
+            typeof window.EJS_emulator.play === "function") {
+          window.EJS_emulator.play();
+        }
+      }, 800);
     };
     window.EJS_onExit = function () { location.reload(); };
 
@@ -401,7 +407,32 @@
     startEmulator(URL.createObjectURL(file), file.name, file.size);
   }
 
+  // 初回だけ止まる対策: エミュレータ本体を先に読み込んでキャッシュしておく
+  (function preloadCore() {
+    var base = "https://cdn.emulatorjs.org/stable/data/";
+    var legacy = /[?&]legacy=1/.test(location.search);
+    var files = [
+      "loader.js",
+      "emulator.min.js",
+      "emulator.min.css",
+      "compression/extract7z.js",
+      "cores/reports/snes9x.json",
+      legacy ? "cores/snes9x-legacy-wasm.data" : "cores/snes9x-wasm.data"
+    ];
+    files.forEach(function (f) {
+      fetch(base + f, { cache: "force-cache" }).catch(function () {});
+    });
+  })();
+
   document.getElementById("pick-btn").addEventListener("click", function () {
+    // タップの勢いで音声を解除しておく（iPhoneで初回に止まる対策）
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) {
+        var ctx = new AC();
+        if (ctx.resume) ctx.resume();
+      }
+    } catch (e) { /* 無視 */ }
     fileInput.click();
   });
   fileInput.addEventListener("change", function () {
